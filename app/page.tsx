@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { MODEL_INDEX, QUANT_OWNER, kvCacheModelIdOf, type Vendor } from "./model-index";
 import { CACHE_PRECISIONS, calculateKvCache, getKvCacheModelInfo, type CachePrecision } from "./kv-cache-model";
 import { fetchModelWeightData, type ModelWeightData, type WeightLoadProgress } from "./modelscope";
-import { calculateWeightFromTensors, weightGroupFormula, type TensorModule } from "./weight-calc";
+import { calculateWeightFromTensors, mistral4ParallelError, weightGroupFormula, type TensorModule } from "./weight-calc";
 
 type Inputs = {
   maxBatchedTokens: number;
@@ -196,12 +196,22 @@ export default function Home() {
 
   const struct = modelData?.struct;
 
+  const parallelError = struct?.mistral4 ? mistral4ParallelError(struct, {
+    tp: inputs.tpSize, ep: inputs.tpSize * inputs.dpSize,
+    attentionTp: inputs.attentionTpSize ?? inputs.tpSize,
+    oprojTp: inputs.oprojTpSize ?? inputs.tpSize,
+    embeddingTp: inputs.embeddingTpSize ?? inputs.tpSize,
+    lmHeadTp: inputs.lmHeadTpSize ?? inputs.tpSize,
+    sharedExpertTp: inputs.sharedExpertTpSize,
+  }) : undefined;
+
   // 权重切分仅依赖已缓存的张量清单与并行参数：改 DP/TP 时只重算、不重拉。
   const weightResult = useMemo(() => {
-    if (!modelData) return null;
+    if (!modelData || parallelError) return null;
     const tp = Math.max(1, Math.floor(safe(inputs.tpSize, 1)));
     return calculateWeightFromTensors(modelData.tensors, {
       step5: modelData.struct.modelType === "step5_vl",
+      mistral4: modelData.struct.modelType === "mistral_large4",
       mtp: { layers: Math.floor(safe(inputs.mtpLayers)), mainLayers: modelData.struct.numLayers },
       tp,
       ep: tp * Math.max(1, Math.floor(safe(inputs.dpSize, 1))),
@@ -211,15 +221,17 @@ export default function Home() {
       lmHeadTp: Math.max(1, Math.floor(safe(inputs.lmHeadTpSize ?? tp, 1))),
       sharedExpertTp: Math.max(1, Math.floor(safe(inputs.sharedExpertTpSize, 1))),
     });
-  }, [modelData, inputs.tpSize, inputs.dpSize, inputs.attentionTpSize, inputs.oprojTpSize, inputs.embeddingTpSize, inputs.lmHeadTpSize, inputs.sharedExpertTpSize, inputs.mtpLayers]);
+  }, [modelData, parallelError, inputs.tpSize, inputs.dpSize, inputs.attentionTpSize, inputs.oprojTpSize, inputs.embeddingTpSize, inputs.lmHeadTpSize, inputs.sharedExpertTpSize, inputs.mtpLayers]);
 
   const kvCacheModelId = weight ? kvCacheModelIdOf(weight.rawName) : undefined;
   const isStep5 = kvCacheModelId === "step5-preview";
+  const isMistral4 = kvCacheModelId === "mistral-large-4";
+  const effectiveKvPrecision = isMistral4 && inputs.kvPrecision === "fp4_int4" ? "fp8_int8" : inputs.kvPrecision;
   const epSize = Math.max(1, Math.floor(safe(inputs.tpSize, 1)) * Math.floor(safe(inputs.dpSize, 1)));
 
   const result = useMemo(() => {
     // 仅在「已选权重 且 权重数据已加载」后显示非零占用；加载期间保持全 0，避免预填充。
-    const active = weightKey && struct ? 1 : 0;
+    const active = weightKey && struct && !parallelError ? 1 : 0;
     const H = struct?.hiddenSize ?? 0;
     const T = safe(inputs.maxBatchedTokens);
     const dp = Math.max(1, safe(inputs.dpSize, 1));
@@ -249,12 +261,13 @@ export default function Home() {
 
     const tp = Math.max(1, Math.floor(safe(inputs.tpSize, 1)));
     const attentionTp = Math.max(1, Math.floor(safe(inputs.attentionTpSize ?? tp, 1)));
-    const kvCacheInfo = kvCacheModelId ? getKvCacheModelInfo(kvCacheModelId) : undefined;
+    const kvCacheInfo = kvCacheModelId ? getKvCacheModelInfo(kvCacheModelId, struct?.mistral4) : undefined;
     const kvCacheBreakdown = kvCacheModelId ? calculateKvCache({
       modelId: kvCacheModelId,
       tokens: safe(inputs.kvCacheTokens, DEFAULTS.kvCacheTokens),
       sequences: safe(inputs.kvCacheSequences, DEFAULTS.kvCacheSequences),
-      kvPrecision: inputs.kvPrecision ?? DEFAULTS.kvPrecision,
+      kvPrecision: effectiveKvPrecision ?? DEFAULTS.kvPrecision,
+      mistral4: struct?.mistral4,
       indexPrecision: inputs.indexCachePrecision ?? DEFAULTS.indexCachePrecision,
       mtpLayers: Math.floor(safe(inputs.mtpLayers)),
       tpSize: attentionTp,
@@ -283,7 +296,7 @@ export default function Home() {
       kvCacheBreakdown, kvCacheInfo, weightResult,
       total: active * total, localExperts,
     };
-  }, [inputs, epSize, struct, weightResult, kvCacheModelId, weightKey]);
+  }, [inputs, epSize, struct, weightResult, kvCacheModelId, weightKey, effectiveKvPrecision, parallelError]);
 
   const update = (key: keyof Inputs, value: string) => {
     setInputs((current) => ({ ...current, [key]: Number(value) }));
@@ -322,7 +335,7 @@ export default function Home() {
             </div>
           </div>
           <div className="top-actions">
-            <a className="top-link" href="https://github.com/Eco-Sphere/infer-memory-visualizer" target="_blank" rel="noreferrer" aria-label="GitHub 仓库">
+            <a className="top-link" href="https://github.com/HaoxinZong/infer-memory-visualizer" target="_blank" rel="noreferrer" aria-label="GitHub 仓库">
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                 <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
               </svg>
@@ -391,6 +404,7 @@ export default function Home() {
 
             {loading && <p className="field-note">正在拉取 {weight?.owner}/{weight?.name} 的权重清单…</p>}
             {error && <p className="field-note" style={{ color: "var(--rose)" }}>加载失败：{error}</p>}
+            {parallelError && <p role="alert" className="field-note" style={{ color: "var(--rose)" }}>并行配置无效：{parallelError}。请修正后查看估算。</p>}
 
             <fieldset>
               <legend>负载参数</legend>
@@ -405,10 +419,10 @@ export default function Home() {
                   <NumberField label="Concurrent sequences" value={inputs.kvCacheSequences ?? DEFAULTS.kvCacheSequences} onChange={(v) => update("kvCacheSequences", v)} />
                 </div>
                 <div className="field-grid cache-precision-fields">
-                  <SelectField label="KV precision" value={inputs.kvPrecision ?? DEFAULTS.kvPrecision} onChange={(value) => setInputs((current) => ({ ...current, kvPrecision: value as CachePrecision }))} options={Object.entries(CACHE_PRECISIONS).map(([value, item]) => ({ value, label: item.label }))} />
-                  <SelectField label="Index precision" value={isStep5 ? "fp8_int8" : inputs.indexCachePrecision ?? DEFAULTS.indexCachePrecision} onChange={(value) => setInputs((current) => ({ ...current, indexCachePrecision: value as CachePrecision }))} options={isStep5 ? [{ value: "fp8_int8", label: "FP8 summary（固定）" }] : Object.entries(CACHE_PRECISIONS).map(([value, item]) => ({ value, label: item.label }))} />
+                  <SelectField label="KV precision" value={effectiveKvPrecision ?? DEFAULTS.kvPrecision} onChange={(value) => setInputs((current) => ({ ...current, kvPrecision: value as CachePrecision }))} options={Object.entries(CACHE_PRECISIONS).filter(([value]) => !isMistral4 || value !== "fp4_int4").map(([value, item]) => ({ value, label: item.label }))} />
+                  <SelectField label="Index precision" value={isStep5 || isMistral4 ? "fp8_int8" : inputs.indexCachePrecision ?? DEFAULTS.indexCachePrecision} onChange={(value) => setInputs((current) => ({ ...current, indexCachePrecision: value as CachePrecision }))} options={isStep5 || isMistral4 ? [{ value: "fp8_int8", label: isMistral4 ? "FP8 + FP32 scale（固定）" : "FP8 summary（固定）" }] : Object.entries(CACHE_PRECISIONS).map(([value, item]) => ({ value, label: item.label }))} />
                 </div>
-                <p className="field-note">{isStep5 ? "Step-5 官方结构本地适配：69 个 512-token 滑窗层 + 23 个 DSA 层；Index summary 按 FP8 计入。缓存按分配容量估算，不含页表等元数据。" : `基于上游 kv-cache-calculator 的 ${kvCacheModelId} 结构参数。`}</p>
+                <p className="field-note">{isMistral4 ? "Mistral Large 4：MLA KV 按独立 source layer 计入；KV 与 Index 在 TP 间复制。FP8 KV 使用 packed MLA 布局，含 BF16 RoPE 与 scale；Index 固定 FP8 + FP32 scale。DSpark 整体启用，缓存按 BF16 窗口估算。不含页对齐、页表和框架缓存池预留。" : isStep5 ? "Step-5 官方结构本地适配：69 个 512-token 滑窗层 + 23 个 DSA 层；Index summary 按 FP8 计入。缓存按分配容量估算，不含页表等元数据。" : `基于上游 kv-cache-calculator 的 ${kvCacheModelId} 结构参数。`}</p>
               </fieldset>
             )}
 
@@ -423,7 +437,7 @@ export default function Home() {
               </div>
               {kvCacheModelId && (
                 <div className="parallel-basic">
-                  <NumberField label="MTP layers" value={isStep5 ? Math.min(3, inputs.mtpLayers) : inputs.mtpLayers} onChange={(v) => update("mtpLayers", isStep5 ? String(Math.min(3, Number(v))) : v)} />
+                  {isMistral4 ? <SelectField label="DSpark" value={inputs.mtpLayers > 0 ? "3" : "0"} onChange={(v) => update("mtpLayers", v)} options={[{ value: "0", label: "关闭" }, { value: "3", label: "启用完整 DSpark（3 层）" }]} /> : <NumberField label="MTP layers" value={isStep5 ? Math.min(3, inputs.mtpLayers) : inputs.mtpLayers} onChange={(v) => update("mtpLayers", isStep5 ? String(Math.min(3, Number(v))) : v)} />}
                 </div>
               )}
               <p className="field-note">{isStep5 ? "Step-5 官方 TP 布局下，Shared Expert TP 应与 TP size 一致；MTP 最多 3 层，均为滑窗层。" : "Shared Expert TP 为 1 表示不切分，不影响 EP size。"}</p>
@@ -568,19 +582,19 @@ export default function Home() {
                 {result.kvCacheInfo && result.kvCacheBreakdown && (
                   <DetailSection title="KV + Index Cache" value={result.kvCache} tone="cyan" precision={3}>
                     <DetailRow
-                      label={`K/V Cache（${CACHE_PRECISIONS[inputs.kvPrecision ?? DEFAULTS.kvPrecision].label}）`}
+                      label={`K/V Cache（${CACHE_PRECISIONS[effectiveKvPrecision ?? DEFAULTS.kvPrecision].label}）`}
                       value={result.kvCacheBreakdown.kvCache}
                       precision={3}
                       formula={result.kvCacheBreakdown.kvFormula ?? `${inputs.kvCacheTokens ?? DEFAULTS.kvCacheTokens} × ${inputs.kvCacheSequences ?? DEFAULTS.kvCacheSequences} × ${result.kvCacheInfo.layers} + MTP ${inputs.mtpLayers} × ${result.kvCacheBreakdown.kvCopies} × (${result.kvCacheInfo.kvHeads} ÷ TP ${result.attentionTp}) × ${result.kvCacheInfo.headDim} × ${result.kvCacheBreakdown.kvBytesPerElement} B`}
                     />
                     {result.kvCacheBreakdown.mtpKvCache !== undefined && (
                       <div className="sub-detail">
-                        <span>其中 MTP {result.kvCacheBreakdown.effectiveKvLayers - result.kvCacheInfo.layers} 层的 KV 增量</span>
+                        <span>其中 {isMistral4 ? "DSpark（BF16）" : "MTP"} {isMistral4 ? (inputs.mtpLayers > 0 ? struct?.mistral4?.draftLayers : 0) : result.kvCacheBreakdown.effectiveKvLayers - result.kvCacheInfo.layers} 层的 KV 增量</span>
                         <span>{formatMiB(result.kvCacheBreakdown.mtpKvCache)}</span>
                       </div>
                     )}
                     <DetailRow
-                      label={`Index Cache（${isStep5 ? "FP8 summary" : CACHE_PRECISIONS[inputs.indexCachePrecision ?? DEFAULTS.indexCachePrecision].label}）`}
+                      label={`Index Cache（${isMistral4 ? "FP8 + FP32 scale" : isStep5 ? "FP8 summary" : CACHE_PRECISIONS[inputs.indexCachePrecision ?? DEFAULTS.indexCachePrecision].label}）`}
                       value={result.kvCacheBreakdown.indexCache}
                       formula={result.kvCacheBreakdown.indexFormula ?? `${inputs.kvCacheTokens ?? DEFAULTS.kvCacheTokens} × ${inputs.kvCacheSequences ?? DEFAULTS.kvCacheSequences} × ${result.kvCacheInfo.sparseLayers} × ${result.kvCacheInfo.indexHeadDim} × ${result.kvCacheBreakdown.indexBytesPerElement} B`}
                     />
@@ -613,7 +627,7 @@ export default function Home() {
               </div>
             </article>
 
-            <p className="method-note"><strong>口径说明</strong> 所有结果均为单卡估算并统一显示为 GiB。权重从 safetensors header 逐张量（dtype × shape）求和，全量精确；单卡按模块通用切分（专家÷EP、注意力/Embedding/LM Head÷TP、其余复制）为近似。KV Cache 对上游已收录的模型及本地适配的 Step-5-Preview 展示。EP 自动等于 TP × DP。</p>
+            <p className="method-note"><strong>口径说明</strong> 所有结果均为单卡估算并统一显示为 GiB。权重从 safetensors header 逐张量（dtype × shape）求和，全量精确；单卡按模块通用切分（专家÷EP、注意力/Embedding/LM Head÷TP、其余复制）为近似。KV Cache 对上游已收录的模型及本地适配的 Step-5-Preview、Mistral Large 4 展示。EP 自动等于 TP × DP。</p>
           </section>
         </section>
       </div>

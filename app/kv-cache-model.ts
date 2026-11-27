@@ -1,4 +1,5 @@
 import { STEP5_CACHE_INFO, calculateStep5Cache } from "./step5-cache.ts";
+import { calculateMistral4Cache, mistral4CacheInfo, type Mistral4CacheConfig } from "./mistral4-cache.ts";
 import kvCacheCalculator from "kv-cache-calculator";
 import kvModelData from "kv-cache-calculator/models";
 
@@ -23,7 +24,8 @@ function findUpstreamModel(modelId: string) {
   return kvModelData.models.find((model) => model.id === modelId);
 }
 
-export function getKvCacheModelInfo(modelId: string): KvCacheModelInfo | undefined {
+export function getKvCacheModelInfo(modelId: string, mistral4?: Mistral4CacheConfig): KvCacheModelInfo | undefined {
+  if (modelId === "mistral-large-4") return mistral4 ? mistral4CacheInfo(mistral4) : undefined;
   if (modelId === "step5-preview") return STEP5_CACHE_INFO;
   const upstream = findUpstreamModel(modelId);
   if (!upstream) return undefined;
@@ -38,6 +40,7 @@ export function getKvCacheModelInfo(modelId: string): KvCacheModelInfo | undefin
 }
 
 export type KvCacheInput = {
+  mistral4?: Mistral4CacheConfig;
   modelId: string;
   tokens: number;
   sequences: number;
@@ -70,7 +73,11 @@ export function calculateKvCache({
   indexPrecision,
   mtpLayers = 0,
   tpSize = 1,
+  mistral4,
 }: KvCacheInput): KvCacheBreakdown | null {
+  if (modelId === "mistral-large-4") {
+    return mistral4 ? calculateMistral4Cache({ modelId, tokens, sequences, kvPrecision, indexPrecision, mtpLayers, tpSize, mistral4 }) : null;
+  }
   if (modelId === "step5-preview") {
     return calculateStep5Cache({ modelId, tokens, sequences, kvPrecision, indexPrecision, mtpLayers, tpSize },
       (CACHE_PRECISIONS[kvPrecision] ?? CACHE_PRECISIONS.bf16_fp16).bytes);

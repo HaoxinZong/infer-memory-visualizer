@@ -42,6 +42,7 @@ export async function fetchConfigJson(
 // 常见 index.json 文件名，按可能性排序；用于从 weight_map 推导分片列表。
 const INDEX_CANDIDATES = [
   "model.safetensors.index.json",
+  "consolidated.safetensors.index.json",
   "quant_model_weights.safetensors.index.json",
   "pytorch_model.safetensors.index.json",
   "quant_model_weight_w8a8_dynamic.safetensors.index.json",
@@ -229,7 +230,14 @@ export function fetchModelWeightData(
   const promise = (async () => {
     onProgress?.({ phase: "index", done: 0, total: 0 });
     const config = await fetchConfigJson(owner, name, ref);
-    const struct = extractModelStructure(config);
+    // Mistral 的 DSpark 层数、窗口与 block depth 仅在原生 params.json 中提供。
+    let params: Record<string, unknown> | undefined;
+    if (config.model_type === "mistral_large4") {
+      const res = await fetch(modelscopeResolveUrl(owner, name, "params.json", ref));
+      if (!res.ok) throw new Error(`拉取 Mistral params.json 失败: HTTP ${res.status}`);
+      params = await res.json() as Record<string, unknown>;
+    }
+    const struct = extractModelStructure(config, params);
     const manifest = await fetchSafetensorsManifest(owner, name, ref);
     const mainShards = manifest.shards;
     const optionalShards = await fetchOptionalShards(owner, name, ref);

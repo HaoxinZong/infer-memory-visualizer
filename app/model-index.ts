@@ -98,6 +98,13 @@ export const MODEL_INDEX: Vendor[] = [
     ],
   },
   {
+    brand: "Mistral",
+    owner: "mistralai",
+    models: [
+      { name: "Mistral-Large-4-1T-A52B", quantized: [] },
+    ],
+  },
+  {
     brand: "Qwen",
     owner: "Qwen",
     models: [
@@ -149,6 +156,7 @@ export const MODEL_INDEX: Vendor[] = [
  * Step-5-Preview 使用本地缓存适配；未列出的原始权重无 KV Cache 公式，前端相应隐藏 KV Cache 部分。
  */
 export const KV_MODEL_ID: Record<string, string> = {
+  "Mistral-Large-4-1T-A52B": "mistral-large-4",
   "Step-5-Preview": "step5-preview", // 本地适配官方滑窗 + DSA 缓存
   "MiniMax-M3": "minimax-m3",
   "MiniMax-M2.7": "minimax-m2.7",
@@ -195,7 +203,7 @@ export function findVendor(brand: string): Vendor | undefined {
 /** 由任意权重名（raw 或量化）判定其厂商品牌前缀。 */
 export function brandOf(name: string): string | undefined {
   const n = sortKey(name);
-  const order = ["deepseek","glm","qwen","kimi","minimax","step","ling","ring","hy","internvl","wan"];
+  const order = ["deepseek","glm","qwen","kimi","minimax","mistral","step","ling","ring","hy","internvl","wan"];
   const found = order.find((p) => n.startsWith(p));
   return found ? (MODEL_INDEX.find((v) => v.brand.toLowerCase() === found)?.brand ?? undefined) : undefined;
 }

@@ -6,7 +6,7 @@ const workerUrl = new URL("../dist/server/index.js", import.meta.url);
 workerUrl.searchParams.set("pages", `${process.pid}-${Date.now()}`);
 
 const base = process.env.GITHUB_PAGES_BASE ?? "/infer-memory-visualizer/";
-const origin = process.env.GITHUB_PAGES_ORIGIN ?? "https://eco-sphere.github.io";
+const origin = process.env.GITHUB_PAGES_ORIGIN ?? "https://haoxinzong.github.io";
 const { default: worker } = await import(workerUrl.href);
 
 const response = await worker.fetch(

@@ -203,3 +203,29 @@ test("weight_map 指定张量来源，忽略其他分片中遗留的同名副本
     assert.deepEqual(data.tensors.map(t => t.name), ["model.embed_tokens.weight", "model.norm.weight"]);
   } finally { globalThis.fetch = original; }
 });
+
+test("Mistral loads params.json and consolidated index through the real fetch pipeline", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const config = JSON.parse(await readFile(new URL("./fixtures/mistral-large-4-config.json", import.meta.url)));
+  const params = JSON.parse(await readFile(new URL("./fixtures/mistral-large-4-params.json", import.meta.url)));
+  const original = globalThis.fetch;
+  const paths = [];
+  globalThis.fetch = async input => {
+    const path = new URL(String(input)).pathname.split("/").at(-1);
+    paths.push(path);
+    if (path === "config.json") return Response.json(config);
+    if (path === "params.json") return Response.json(params);
+    if (path === "consolidated.safetensors.index.json") return Response.json({ weight_map: { "a.weight": "a.safetensors" } });
+    if (path === "a.safetensors") return new Response(HEADER_A, { status: 206 });
+    return new Response("not found", { status: 404 });
+  };
+  try {
+    const data = await fetchModelWeightData("mistralai", "test-mistral-native-index");
+    assert.equal(data.shardCount, 1);
+    assert.equal(data.tensors[0].bytes, 8192);
+    assert.equal(data.struct.mistral4.draftLayers, 3);
+    assert.equal(new Set(data.struct.mistral4.kvSourceLayers).size, 63);
+    assert.ok(paths.includes("params.json"));
+    assert.ok(paths.includes("consolidated.safetensors.index.json"));
+  } finally { globalThis.fetch = original; }
+});

@@ -7,6 +7,7 @@
 // 面向不同架构为通用近似，后续可逐架构细化。
 
 import type { SafetensorInfo } from "./safetensors";
+import type { ModelStructure } from "./config-model.ts";
 
 export type WeightTensor = Pick<SafetensorInfo, "name" | "dtype" | "shape" | "bytes">;
 
@@ -27,6 +28,8 @@ export type WeightParallel = {
   mtp?: { layers: number; mainLayers: number };
   /** Step-5 GQA 与 DSA provider group 的复制/切分布局。 */
   step5?: boolean;
+  /** Mistral MLA 的输入压缩投影和 DSA indexer 在 TP 间复制。 */
+  mistral4?: boolean;
   tp: number;
   ep: number;
   attentionTp: number;
@@ -66,8 +69,26 @@ export type WeightResult = {
   breakdown: Record<TensorModule, ModuleBreakdown>;
 };
 
+/** 本地 Mistral 适配不能将不完整专家或 attention head 当成有效单卡结果。 */
+export function mistral4ParallelError(struct: ModelStructure, p: WeightParallel): string | undefined {
+  const checks: [string, number, number][] = [
+    ["TP", p.tp, struct.intermediateSize], ["DP", p.ep / p.tp, struct.expertCount],
+    ["EP = TP × DP", p.ep, struct.expertCount],
+    ["Attention TP", p.attentionTp, struct.attentionHeads],
+    ["O-Proj TP", p.oprojTp, struct.attentionHeads],
+    ["Embedding TP", p.embeddingTp, struct.vocabSize],
+    ["LM Head TP", p.lmHeadTp, struct.vocabSize],
+    ["Shared Expert TP", p.sharedExpertTp, struct.moeIntermediateSize],
+  ];
+  for (const [label, divisor, dimension] of checks) {
+    if (!Number.isInteger(divisor) || divisor < 1 || dimension % divisor !== 0) {
+      return `${label} 必须为正整数且整除对应维度 ${dimension}`;
+    }
+  }
+}
+
 const VISION = ["vision", "visual", "projector", "patch_merge", "vae", "vision_model"];
-const EMBEDDING = ["embed_tokens", "word_embedding", "wte."];
+const EMBEDDING = ["embed_tokens", "word_embedding", "wte.", "tok_embeddings"];
 const LM_HEAD = ["lm_head", "final_fc", "score_head"];
 const SHARED_EXPERT = ["shared_expert", "share_expert", "shared_mlp"];
 const ROUTER = ["router", "expert_bias", "e_score", "tid2eid", ".gate.weight", ".gate.bias"];
@@ -82,7 +103,7 @@ const ATTENTION = [
 ];
 const DENSE_MLP = [
   "gate_proj", "up_proj", "down_proj", "dense_h_to_4h", "dense_4h_to_h",
-  "fc1", "fc2", "linear_fc1", "linear_fc2", "mlp", "ffn",
+  "fc1", "fc2", "linear_fc1", "linear_fc2", "mlp", "ffn", "feed_forward",
 ];
 const OPROJ = ["o_proj", "out_proj", "wo_a", "wo_b"];
 
@@ -95,7 +116,7 @@ function includes(name: string, words: string[]): boolean {
 export function classifyTensor(name: string): TensorModule {
   if (includes(name, VISION)) return "vision";
   if (includes(name, EMBEDDING) || /(^|\.)(embed|tok_emb)\./i.test(name)) return "embedding";
-  if (includes(name, LM_HEAD) || /(^|\.)head\./i.test(name)
+  if (/^output\./i.test(name) || includes(name, LM_HEAD) || /(^|\.)head\./i.test(name)
     || /(^|\.)shared_head\.(head|output)\./i.test(name)) return "lm_head";
   // Qwen 的共享专家输出门控是独立的标量门控，不随共享专家 TP 切分。
   if (includes(name, ["shared_expert_gate"])) return "router";
@@ -118,7 +139,7 @@ export function classifyTensor(name: string): TensorModule {
 
 function isOproj(name: string): boolean {
   // Ling/Ring 将 Attention 输出投影命名为 attention.dense。
-  return includes(name, OPROJ) || /(^|\.)attention\.dense\./i.test(name);
+  return includes(name, OPROJ) || /(^|\.)(attention\.dense|attention\.wo)\./i.test(name);
 }
 
 function newBreakdown(): Record<TensorModule, ModuleBreakdown> {
@@ -140,6 +161,8 @@ function newBreakdown(): Record<TensorModule, ModuleBreakdown> {
 /** 识别追加在主干后的层、独立 MTP 模块，以及各 MTP 层共用的投影。 */
 function mtpTensorGroup(name: string, mainLayers: number): { family: string; index: number } | "shared" | null {
   if (includes(name, VISION)) return null;
+  // DSpark 的三层 backbone 与 Markov head 构成一个完整 drafter，整体启用/禁用。
+  if (/(^|\.)mtp_dspark\./i.test(name)) return "shared";
   const named = name.match(/(?:^|\.)(mtp|mtp_layers|nextn_predict_layers)(?:\.layers)?\.(\d+)(?:\.|$)/i);
   if (named) return { family: named[1].toLowerCase(), index: Number(named[2]) };
   if (/(?:^|\.)(mtp|mtp_layers|nextn_predict_layers)(?:\.|$)/i.test(name)) return "shared";
@@ -184,6 +207,8 @@ export function calculateWeightFromTensors(
   const sharedExpertTp = safe(p.sharedExpertTp, 1);
 
   const divisorFor = (module: TensorModule, name: string): number => {
+    if (p.mistral4 && (/\.indexer\./i.test(name) || /\.(wkv_a_with_mqa|kv_a_proj_with_mqa)\./i.test(name)
+      || /(^|\.)mtp_dspark\.(?!backbone\.layers\.)/i.test(name))) return 1;
     switch (module) {
       case "routed_expert":
         return ep;
@@ -207,6 +232,8 @@ export function calculateWeightFromTensors(
   };
 
   const parallelismFor = (module: TensorModule, name: string): string => {
+    if (p.mistral4 && (/\.indexer\./i.test(name) || /\.(wkv_a_with_mqa|kv_a_proj_with_mqa)\./i.test(name)
+      || /(^|\.)mtp_dspark\.(?!backbone\.layers\.)/i.test(name))) return "复制";
     switch (module) {
       case "routed_expert": return "EP";
       case "shared_expert": return "Shared Expert TP";

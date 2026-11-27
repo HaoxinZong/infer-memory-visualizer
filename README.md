@@ -6,7 +6,7 @@
 
 ## 在线使用
 
-[打开 Infer Memory Visualizer](https://eco-sphere.github.io/infer-memory-visualizer/)
+[打开 Infer Memory Visualizer](https://haoxinzong.github.io/infer-memory-visualizer/)
 
 所有计算都在浏览器中完成，不需要上传配置或推理数据；模型结构参数与权重张量清单会直接从 ModelScope 实时拉取。
 
@@ -25,11 +25,11 @@
 - 已拉取的权重清单在会话内缓存：切换权重（含切回看过的权重）复用缓存，调整 DP/TP 等并行参数只重算切分、不重复请求；分片 header 并发拉取，并按「已接收分片数 / 总分片数」实时上报进度条。
 - 支持 `w*a*` 量化权重（含 INT8/INT4 及 `mxfp8`/`mxfp4` 的 payload + scale）与原始 BF16/FP8 权重。
 - 估算激活值、HCCL buffer、ACLGraph、CANN/PTA/算子与 Device OS 开销。
-- 对本地适配的 Step-5-Preview 和 `kv-cache-calculator` 已收录的模型，配置 KV Cache 与 Index Cache 的上下文长度、序列数和精度。
+- 对本地适配的 Step-5-Preview、Mistral Large 4 和 `kv-cache-calculator` 已收录的模型，配置 KV Cache 与 Index Cache 的上下文长度、序列数和精度。
 - 提供浅色/深色界面和响应式布局。
 
 > [!NOTE]
-> 权重显存对清单内所有权重均支持（逐张量精确）；KV Cache 与 Index Cache 对本地适配的 Step-5-Preview，以及上游 `kv-cache-calculator` 已收录的模型（MiniMax M3/M2.7、DeepSeek V3/V3.2/V4、GLM-5/5.1/5.2、Kimi K2.5/K2.6、Qwen3 系列等）展示，其余模型暂不支持。
+> 权重显存对清单内所有权重均支持（逐张量精确）；KV Cache 与 Index Cache 对本地适配的 Step-5-Preview、Mistral Large 4，以及上游 `kv-cache-calculator` 已收录的模型（MiniMax M3/M2.7、DeepSeek V3/V3.2/V4、GLM-5/5.1/5.2、Kimi K2.5/K2.6、Qwen3 系列等）展示，其余模型暂不支持。
 
 ## 核心原理
 
@@ -94,7 +94,7 @@
 ### 启动项目
 
 ```bash
-git clone https://github.com/Eco-Sphere/infer-memory-visualizer.git
+git clone https://github.com/HaoxinZong/infer-memory-visualizer.git
 cd infer-memory-visualizer
 npm install
 npm run dev
@@ -175,3 +175,11 @@ worker/                  # Cloudflare Worker 入口
 - Indexer K/Z 和 `ssmax_s` 权重复用完整副本；Indexer Q/W 随 provider group 切分。官方 TP 布局的 Shared Expert TP 应与 TP size 一致，可在界面配置。
 
 缓存数值按上述分配容量估算，不含页表、长度计数器、RoPE 缓存等运行时辅助数据；部署框架采用不同缓存策略时可能不同。
+
+### Mistral Large 4
+
+在「Mistral → Mistral-Large-4-1T-A52B」选择官方 FP8 检查点。语言结构、跨层 KV 共享和 indexer 模式实时读取 `config.json`，DSpark 配置读取 `params.json`；权重从原生 consolidated 索引及 54 个 safetensors header 获取。
+
+支持 MLA 缓存、DSA Index、各模块独立 TP、完整 DSpark 开关，以及非法并行配置提示。默认关闭 DSpark；打开后计入完整 3 层 backbone、辅助 head 权重与窗口缓存。FP8 主缓存按 packed MLA 布局计入 RoPE 和 scale，DSpark 缓存按 BF16 保守估算。
+
+计算依据、精确字节对账、缓存布局假设和验证结果见 [Mistral Large 4 适配说明](./docs/mistral-large-4.md)。可运行 `node scripts/verify-mistral4.mjs` 在线核验真实加载链路；仅下载文件头，不下载完整权重。当前未登记 NVFP4 权重版本。

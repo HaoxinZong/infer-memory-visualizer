@@ -2,7 +2,10 @@
 // 不同架构字段名与嵌套层级不同（MiniMax 用 text_config 嵌套，DeepSeek/GLM/Qwen
 // 多为顶层平铺），这里 flatten 后按候选字段名匹配。
 
+import { extractMistral4CacheConfig, type Mistral4CacheConfig } from "./mistral4-cache.ts";
+
 export type ModelStructure = {
+  mistral4?: Mistral4CacheConfig;
   hiddenSize: number;
   numLayers: number;
   attentionHeads: number;
@@ -65,7 +68,7 @@ function langNum(
   ]);
 }
 
-export function extractModelStructure(config: Record<string, unknown>): ModelStructure {
+export function extractModelStructure(config: Record<string, unknown>, params?: Record<string, unknown>): ModelStructure {
   const flat: Record<string, unknown> = {};
   flatten(config, flat);
 
@@ -115,6 +118,7 @@ export function extractModelStructure(config: Record<string, unknown>): ModelStr
   );
 
   return {
+    ...(modelType === "mistral_large4" ? { mistral4: extractMistral4CacheConfig(config, params) } : {}),
     hiddenSize,
     numLayers,
     attentionHeads,

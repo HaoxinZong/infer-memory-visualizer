@@ -1,0 +1,777 @@
+{
+  "source": "https://modelscope.cn/models/mistralai/Mistral-Large-4-1T-A52B/resolve/master/consolidated.safetensors.index.json",
+  "totalSize": 1060548427328,
+  "tensorCount": 56563,
+  "shardCount": 54,
+  "groups": [
+    {
+      "name": "layers.0.attention.indexer.wq_b.qscale_weight",
+      "dtype": "F32",
+      "shape": [
+        32,
+        48
+      ],
+      "bytes": 6144,
+      "count": 44
+    },
+    {
+      "name": "layers.0.attention.wo.qscale_weight",
+      "dtype": "F32",
+      "shape": [
+        48,
+        64
+      ],
+      "bytes": 12288,
+      "count": 72
+    },
+    {
+      "name": "layers.0.attention.wq.qscale_weight",
+      "dtype": "F32",
+      "shape": [
+        64,
+        48
+      ],
+      "bytes": 12288,
+      "count": 72
+    },
+    {
+      "name": "layers.0.feed_forward.w1.qscale_weight",
+      "dtype": "F32",
+      "shape": [
+        192,
+        48
+      ],
+      "bytes": 36864,
+      "count": 1
+    },
+    {
+      "name": "layers.0.feed_forward.w2.qscale_weight",
+      "dtype": "F32",
+      "shape": [
+        48,
+        192
+      ],
+      "bytes": 36864,
+      "count": 1
+    },
+    {
+      "name": "layers.0.feed_forward.w3.qscale_weight",
+      "dtype": "F32",
+      "shape": [
+        192,
+        48
+      ],
+      "bytes": 36864,
+      "count": 1
+    },
+    {
+      "name": "layers.1.experts.0.w1.qscale_weight",
+      "dtype": "F32",
+      "shape": [
+        48,
+        48
+      ],
+      "bytes": 9216,
+      "count": 9088
+    },
+    {
+      "name": "layers.1.experts.0.w2.qscale_weight",
+      "dtype": "F32",
+      "shape": [
+        48,
+        48
+      ],
+      "bytes": 9216,
+      "count": 9088
+    },
+    {
+      "name": "layers.1.experts.0.w3.qscale_weight",
+      "dtype": "F32",
+      "shape": [
+        48,
+        48
+      ],
+      "bytes": 9216,
+      "count": 9088
+    },
+    {
+      "name": "layers.1.shared_experts.w1.qscale_weight",
+      "dtype": "F32",
+      "shape": [
+        48,
+        48
+      ],
+      "bytes": 9216,
+      "count": 71
+    },
+    {
+      "name": "layers.1.shared_experts.w2.qscale_weight",
+      "dtype": "F32",
+      "shape": [
+        48,
+        48
+      ],
+      "bytes": 9216,
+      "count": 71
+    },
+    {
+      "name": "layers.1.shared_experts.w3.qscale_weight",
+      "dtype": "F32",
+      "shape": [
+        48,
+        48
+      ],
+      "bytes": 9216,
+      "count": 71
+    },
+    {
+      "name": "layers.0.attention.indexer.wq_b.weight",
+      "dtype": "F8_E4M3",
+      "shape": [
+        4096,
+        6144
+      ],
+      "bytes": 25165824,
+      "count": 44
+    },
+    {
+      "name": "layers.0.attention.wo.weight",
+      "dtype": "F8_E4M3",
+      "shape": [
+        6144,
+        8192
+      ],
+      "bytes": 50331648,
+      "count": 72
+    },
+    {
+      "name": "layers.0.attention.wq.weight",
+      "dtype": "F8_E4M3",
+      "shape": [
+        8192,
+        6144
+      ],
+      "bytes": 50331648,
+      "count": 72
+    },
+    {
+      "name": "layers.0.feed_forward.w1.weight",
+      "dtype": "F8_E4M3",
+      "shape": [
+        24576,
+        6144
+      ],
+      "bytes": 150994944,
+      "count": 1
+    },
+    {
+      "name": "layers.0.feed_forward.w2.weight",
+      "dtype": "F8_E4M3",
+      "shape": [
+        6144,
+        24576
+      ],
+      "bytes": 150994944,
+      "count": 1
+    },
+    {
+      "name": "layers.0.feed_forward.w3.weight",
+      "dtype": "F8_E4M3",
+      "shape": [
+        24576,
+        6144
+      ],
+      "bytes": 150994944,
+      "count": 1
+    },
+    {
+      "name": "layers.1.experts.0.w1.weight",
+      "dtype": "F8_E4M3",
+      "shape": [
+        6144,
+        6144
+      ],
+      "bytes": 37748736,
+      "count": 9088
+    },
+    {
+      "name": "layers.1.experts.0.w2.weight",
+      "dtype": "F8_E4M3",
+      "shape": [
+        6144,
+        6144
+      ],
+      "bytes": 37748736,
+      "count": 9088
+    },
+    {
+      "name": "layers.1.experts.0.w3.weight",
+      "dtype": "F8_E4M3",
+      "shape": [
+        6144,
+        6144
+      ],
+      "bytes": 37748736,
+      "count": 9088
+    },
+    {
+      "name": "layers.1.shared_experts.w1.weight",
+      "dtype": "F8_E4M3",
+      "shape": [
+        6144,
+        6144
+      ],
+      "bytes": 37748736,
+      "count": 71
+    },
+    {
+      "name": "layers.1.shared_experts.w2.weight",
+      "dtype": "F8_E4M3",
+      "shape": [
+        6144,
+        6144
+      ],
+      "bytes": 37748736,
+      "count": 71
+    },
+    {
+      "name": "layers.1.shared_experts.w3.weight",
+      "dtype": "F8_E4M3",
+      "shape": [
+        6144,
+        6144
+      ],
+      "bytes": 37748736,
+      "count": 71
+    },
+    {
+      "name": "layers.0.attention.indexer.k_norm.bias",
+      "dtype": "BF16",
+      "shape": [
+        128
+      ],
+      "bytes": 256,
+      "count": 44
+    },
+    {
+      "name": "layers.0.attention.indexer.k_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        128
+      ],
+      "bytes": 256,
+      "count": 44
+    },
+    {
+      "name": "layers.0.attention.indexer.q_input_norm.bias",
+      "dtype": "BF16",
+      "shape": [
+        6144
+      ],
+      "bytes": 12288,
+      "count": 44
+    },
+    {
+      "name": "layers.0.attention.indexer.q_input_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144
+      ],
+      "bytes": 12288,
+      "count": 44
+    },
+    {
+      "name": "layers.0.attention.indexer.ssmax_scaling.b",
+      "dtype": "BF16",
+      "shape": [
+        32
+      ],
+      "bytes": 64,
+      "count": 44
+    },
+    {
+      "name": "layers.0.attention.indexer.ssmax_scaling.s",
+      "dtype": "BF16",
+      "shape": [
+        32
+      ],
+      "bytes": 64,
+      "count": 44
+    },
+    {
+      "name": "layers.0.attention.indexer.weights_proj.weight",
+      "dtype": "BF16",
+      "shape": [
+        32,
+        6144
+      ],
+      "bytes": 393216,
+      "count": 44
+    },
+    {
+      "name": "layers.0.attention.indexer.wk.weight",
+      "dtype": "BF16",
+      "shape": [
+        128,
+        6144
+      ],
+      "bytes": 1572864,
+      "count": 44
+    },
+    {
+      "name": "layers.0.attention.kv_a_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        512
+      ],
+      "bytes": 1024,
+      "count": 63
+    },
+    {
+      "name": "layers.0.attention.ssmax_scaling.b",
+      "dtype": "BF16",
+      "shape": [
+        64
+      ],
+      "bytes": 128,
+      "count": 72
+    },
+    {
+      "name": "layers.0.attention.ssmax_scaling.s",
+      "dtype": "BF16",
+      "shape": [
+        64
+      ],
+      "bytes": 128,
+      "count": 72
+    },
+    {
+      "name": "layers.0.attention.wkv_a_with_mqa.weight",
+      "dtype": "BF16",
+      "shape": [
+        576,
+        6144
+      ],
+      "bytes": 7077888,
+      "count": 54
+    },
+    {
+      "name": "layers.0.attention.wkv_b.weight",
+      "dtype": "BF16",
+      "shape": [
+        12288,
+        512
+      ],
+      "bytes": 12582912,
+      "count": 54
+    },
+    {
+      "name": "layers.0.attention_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144
+      ],
+      "bytes": 12288,
+      "count": 72
+    },
+    {
+      "name": "layers.0.ffn_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144
+      ],
+      "bytes": 12288,
+      "count": 72
+    },
+    {
+      "name": "layers.1.gate.weight",
+      "dtype": "BF16",
+      "shape": [
+        128,
+        6144
+      ],
+      "bytes": 1572864,
+      "count": 71
+    },
+    {
+      "name": "layers.11.attention.wkv_a_with_mqa.weight",
+      "dtype": "BF16",
+      "shape": [
+        512,
+        6144
+      ],
+      "bytes": 6291456,
+      "count": 9
+    },
+    {
+      "name": "layers.11.attention.wkv_b.weight",
+      "dtype": "BF16",
+      "shape": [
+        16384,
+        512
+      ],
+      "bytes": 16777216,
+      "count": 18
+    },
+    {
+      "name": "lerope.alpha",
+      "dtype": "BF16",
+      "shape": [
+        32
+      ],
+      "bytes": 64,
+      "count": 1
+    },
+    {
+      "name": "norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144
+      ],
+      "bytes": 12288,
+      "count": 1
+    },
+    {
+      "name": "output.weight",
+      "dtype": "BF16",
+      "shape": [
+        204800,
+        6144
+      ],
+      "bytes": 2516582400,
+      "count": 1
+    },
+    {
+      "name": "patch_merger.merging_layer.weight",
+      "dtype": "BF16",
+      "shape": [
+        2048,
+        8192
+      ],
+      "bytes": 33554432,
+      "count": 1
+    },
+    {
+      "name": "pre_mm_projector_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        2048
+      ],
+      "bytes": 4096,
+      "count": 1
+    },
+    {
+      "name": "tok_embeddings.weight",
+      "dtype": "BF16",
+      "shape": [
+        204800,
+        6144
+      ],
+      "bytes": 2516582400,
+      "count": 1
+    },
+    {
+      "name": "vision_encoder.ln_pre.weight",
+      "dtype": "BF16",
+      "shape": [
+        2048
+      ],
+      "bytes": 4096,
+      "count": 1
+    },
+    {
+      "name": "vision_encoder.patch_conv.weight",
+      "dtype": "BF16",
+      "shape": [
+        2048,
+        3,
+        14,
+        14
+      ],
+      "bytes": 2408448,
+      "count": 1
+    },
+    {
+      "name": "vision_encoder.transformer.layers.0.attention.wk.weight",
+      "dtype": "BF16",
+      "shape": [
+        2048,
+        2048
+      ],
+      "bytes": 8388608,
+      "count": 30
+    },
+    {
+      "name": "vision_encoder.transformer.layers.0.attention.wo.weight",
+      "dtype": "BF16",
+      "shape": [
+        2048,
+        2048
+      ],
+      "bytes": 8388608,
+      "count": 30
+    },
+    {
+      "name": "vision_encoder.transformer.layers.0.attention.wq.weight",
+      "dtype": "BF16",
+      "shape": [
+        2048,
+        2048
+      ],
+      "bytes": 8388608,
+      "count": 30
+    },
+    {
+      "name": "vision_encoder.transformer.layers.0.attention.wv.weight",
+      "dtype": "BF16",
+      "shape": [
+        2048,
+        2048
+      ],
+      "bytes": 8388608,
+      "count": 30
+    },
+    {
+      "name": "vision_encoder.transformer.layers.0.attention_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        2048
+      ],
+      "bytes": 4096,
+      "count": 30
+    },
+    {
+      "name": "vision_encoder.transformer.layers.0.feed_forward.w1.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144,
+        2048
+      ],
+      "bytes": 25165824,
+      "count": 30
+    },
+    {
+      "name": "vision_encoder.transformer.layers.0.feed_forward.w2.weight",
+      "dtype": "BF16",
+      "shape": [
+        2048,
+        6144
+      ],
+      "bytes": 25165824,
+      "count": 30
+    },
+    {
+      "name": "vision_encoder.transformer.layers.0.feed_forward.w3.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144,
+        2048
+      ],
+      "bytes": 25165824,
+      "count": 30
+    },
+    {
+      "name": "vision_encoder.transformer.layers.0.ffn_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        2048
+      ],
+      "bytes": 4096,
+      "count": 30
+    },
+    {
+      "name": "vision_language_adapter.w_in.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144,
+        2048
+      ],
+      "bytes": 25165824,
+      "count": 1
+    },
+    {
+      "name": "vision_language_adapter.w_out.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144,
+        6144
+      ],
+      "bytes": 75497472,
+      "count": 1
+    },
+    {
+      "name": "mtp_dspark.autoregressive_head.embedding.weight",
+      "dtype": "BF16",
+      "shape": [
+        204800,
+        512
+      ],
+      "bytes": 209715200,
+      "count": 1
+    },
+    {
+      "name": "mtp_dspark.autoregressive_head.joint_proj.bias",
+      "dtype": "BF16",
+      "shape": [
+        1536
+      ],
+      "bytes": 3072,
+      "count": 1
+    },
+    {
+      "name": "mtp_dspark.autoregressive_head.joint_proj.weight",
+      "dtype": "BF16",
+      "shape": [
+        1536,
+        7168
+      ],
+      "bytes": 22020096,
+      "count": 1
+    },
+    {
+      "name": "mtp_dspark.autoregressive_head.output.weight",
+      "dtype": "BF16",
+      "shape": [
+        204800,
+        512
+      ],
+      "bytes": 209715200,
+      "count": 1
+    },
+    {
+      "name": "mtp_dspark.backbone.final_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144
+      ],
+      "bytes": 12288,
+      "count": 1
+    },
+    {
+      "name": "mtp_dspark.backbone.layers.0.attention.kv_a_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        512
+      ],
+      "bytes": 1024,
+      "count": 3
+    },
+    {
+      "name": "mtp_dspark.backbone.layers.0.attention.wkv_a_with_mqa.weight",
+      "dtype": "BF16",
+      "shape": [
+        576,
+        6144
+      ],
+      "bytes": 7077888,
+      "count": 3
+    },
+    {
+      "name": "mtp_dspark.backbone.layers.0.attention.wkv_b.weight",
+      "dtype": "BF16",
+      "shape": [
+        12288,
+        512
+      ],
+      "bytes": 12582912,
+      "count": 3
+    },
+    {
+      "name": "mtp_dspark.backbone.layers.0.attention.wo.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144,
+        8192
+      ],
+      "bytes": 100663296,
+      "count": 3
+    },
+    {
+      "name": "mtp_dspark.backbone.layers.0.attention.wq.weight",
+      "dtype": "BF16",
+      "shape": [
+        8192,
+        6144
+      ],
+      "bytes": 100663296,
+      "count": 3
+    },
+    {
+      "name": "mtp_dspark.backbone.layers.0.attention_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144
+      ],
+      "bytes": 12288,
+      "count": 3
+    },
+    {
+      "name": "mtp_dspark.backbone.layers.0.feed_forward.w1.weight",
+      "dtype": "BF16",
+      "shape": [
+        24576,
+        6144
+      ],
+      "bytes": 301989888,
+      "count": 3
+    },
+    {
+      "name": "mtp_dspark.backbone.layers.0.feed_forward.w2.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144,
+        24576
+      ],
+      "bytes": 301989888,
+      "count": 3
+    },
+    {
+      "name": "mtp_dspark.backbone.layers.0.feed_forward.w3.weight",
+      "dtype": "BF16",
+      "shape": [
+        24576,
+        6144
+      ],
+      "bytes": 301989888,
+      "count": 3
+    },
+    {
+      "name": "mtp_dspark.backbone.layers.0.ffn_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144
+      ],
+      "bytes": 12288,
+      "count": 3
+    },
+    {
+      "name": "mtp_dspark.backbone.mask_embedding",
+      "dtype": "BF16",
+      "shape": [
+        2,
+        6144
+      ],
+      "bytes": 24576,
+      "count": 1
+    },
+    {
+      "name": "mtp_dspark.backbone.target_norm.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144
+      ],
+      "bytes": 12288,
+      "count": 1
+    },
+    {
+      "name": "mtp_dspark.backbone.target_projection.weight",
+      "dtype": "BF16",
+      "shape": [
+        6144,
+        30720
+      ],
+      "bytes": 377487360,
+      "count": 1
+    }
+  ]
+}
