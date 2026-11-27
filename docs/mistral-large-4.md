@@ -63,6 +63,7 @@ Draft 每层窗口计为 `min(tokens, 2048 + depth 3)`，无额外 Index。Draft
 - `npm test`：56 项通过，含生产构建、Pages 构建及既有模型回归。
 - 前端 `app/` 范围 TypeScript 检查：通过。全仓 `npx tsc --noEmit` 仍报告原始版本已有的 `cloudflare:workers`、`Fetcher`、`D1Database` 类型缺失；对原始提交也复现了同样的三个错误。
 - `node scripts/verify-mistral4.mjs`：真实网络链路读取 54 个 header，56,563 个张量精确对账；没有下载完整模型权重。
+- Chrome 实际页面验证：1440px 桌面与 390px 窄屏均完成真实官方权重加载；DSpark 开关、非法 TP 报错正常，页面无 JavaScript 异常，窄屏无横向溢出。
 
 缓存值是所选存储布局的 token payload 估算，不含页对齐、页表、缓存池空闲预留、临时 top-k 工作区。权重切分仍是框架布局估算，未在 GPU/NPU 上加载 1T 模型实测。
 
