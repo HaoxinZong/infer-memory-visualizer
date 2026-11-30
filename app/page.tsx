@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { MODEL_INDEX, QUANT_OWNER, kvCacheModelIdOf, type Vendor } from "./model-index";
 import { CACHE_PRECISIONS, calculateKvCache, getKvCacheModelInfo, type CachePrecision } from "./kv-cache-model";
 import { fetchModelWeightData, type ModelWeightData, type WeightLoadProgress } from "./modelscope";
 import { calculateWeightFromTensors, mistral4ParallelError, weightGroupFormula, type TensorModule } from "./weight-calc";
+
+import { calculateRuntimeMemory } from "./runtime-memory.ts";
+import { PdPlanner } from "./pd-planner";
+import { PD_PRESET_ID, PD_MODEL } from "./pd-capacity.ts";
 
 type Inputs = {
   maxBatchedTokens: number;
@@ -44,13 +48,8 @@ const DEFAULTS: Inputs = {
   cannGB: 1,
 };
 
-const GB = 1_000_000_000;
 const GIB = 1024 ** 3;
-const MB = 1_000_000;
 const MIB = 1024 ** 2;
-const align = (value: number, boundary: number) =>
-  Math.ceil(value / boundary) * boundary;
-const align480To512 = (value: number) => Math.ceil(value / 480) * 512;
 
 const MODULE_LABEL: Record<TensorModule, string> = {
   routed_expert: "路由专家",
@@ -109,6 +108,33 @@ export default function Home() {
   const [modelName, setModelName] = useState<string>("");
   // 三级：权重（owner/name）
   const [weightKey, setWeightKey] = useState<string>("");
+  const [pdEnabled, setPdEnabled] = useState(false);
+  const [pdResetKey, setPdResetKey] = useState(0);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const applyPdPreset = useCallback(() => {
+    setPdEnabled(true);
+    setPdResetKey(current => current + 1);
+    setVendorBrand("Mistral");
+    setModelName(PD_MODEL);
+    setWeightKey(`mistralai/${PD_MODEL}`);
+    setInputs({ ...DEFAULTS, tpSize: 4, dpSize: 4, sharedExpertTpSize: 4,
+      mtpLayers: 0, kvPrecision: "fp8_int8", indexCachePrecision: "fp8_int8",
+      kvCacheTokens: 17408, kvCacheSequences: 1 });
+    const url = new URL(window.location.href);
+    url.searchParams.set("preset", PD_PRESET_ID);
+    window.history.replaceState(null, "", url);
+  }, []);
+  useEffect(() => {
+    // 分享链接是一次性输入；挂载后应用，保持静态页面的 SSR/hydration 一致。
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (new URLSearchParams(window.location.search).get("preset") === PD_PRESET_ID) applyPdPreset();
+  }, [applyPdPreset]);
+  const clearPdPreset = () => {
+    setPdEnabled(false);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("preset");
+    window.history.replaceState(null, "", url);
+  };
 
   const vendor = useMemo(
     () => (vendorBrand ? MODEL_INDEX.find((v) => v.brand === vendorBrand) : undefined),
@@ -132,14 +158,16 @@ export default function Home() {
   );
   const weight = weightList.find((w) => `${w.owner}/${w.name}` === weightKey);
 
-  // 每一级都不自动预选下一级：只有用户在三级明确选择了某个权重后，才触发加载。
+  // 普通选择器逐级选择；PD 分享链接/按钮显式一次性指定厂商、模型与权重。
   const selectVendor = (brand: string) => {
+    clearPdPreset();
     setVendorBrand(brand);
     setModelName("");
     setWeightKey("");
   };
 
   const selectModel = (name: string) => {
+    clearPdPreset();
     setModelName(name);
     setWeightKey("");
   };
@@ -192,7 +220,7 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [weightKey, weight]);
+  }, [weightKey, weight, loadAttempt]);
 
   const struct = modelData?.struct;
 
@@ -238,26 +266,11 @@ export default function Home() {
     const ep = epSize;
     const K = struct?.topK ?? 0;
     const expertCount = struct?.expertCount ?? 0;
-    const localExperts = expertCount > 0 && ep > 0 ? expertCount / ep : 0;
-    const maxBS = safe(inputs.maxBS);
-
-    const hiddenResidual = 2 * 2 * T * H;
-    const moeBuffers = K > 0 ? 4 * 2 * dp * T * K / ep * H : 0;
-    const activation = hiddenResidual + moeBuffers;
-
-    const hcclDP = Math.max(Math.ceil(((dp + 1) * 4) / 1024 ** 2), 50) * 2 * MB;
-    const hcclTP = 200 * 2 * MB;
-    const hcclEP = 200 * 2 * MB;
-    const alignedDispatch = align480To512(align(2 * H, 32) + 64);
-    const alignedCombine = align(2 * H, 512);
-    const epDispatch = localExperts * maxBS * ep * alignedDispatch;
-    const epCombine = K * maxBS * alignedCombine;
-    const hcclMC2 = 2 * (epDispatch + epCombine);
-    const hccl = hcclDP + hcclTP + hcclEP + hcclMC2;
-
-    const graph = (safe(inputs.graphCount) / 5) * 0.27 * GB;
-    const cann = safe(inputs.cannGB) * GIB;
-    const deviceOS = 4.25 * GIB;
+    const { activation, hiddenResidual, moeBuffers, hccl, hcclDP, hcclTP, hcclEP,
+      hcclMC2, epDispatch, epCombine, alignedDispatch, alignedCombine, graph, cann,
+      deviceOS, localExperts } = calculateRuntimeMemory({ hiddenSize: H, maxBatchedTokens: T,
+        dp, ep, topK: K, expertCount, maxBS: safe(inputs.maxBS),
+        graphCount: safe(inputs.graphCount), cannGiB: safe(inputs.cannGB) });
 
     const tp = Math.max(1, Math.floor(safe(inputs.tpSize, 1)));
     const attentionTp = Math.max(1, Math.floor(safe(inputs.attentionTpSize ?? tp, 1)));
@@ -305,6 +318,7 @@ export default function Home() {
     setInputs((current) => ({ ...current, [key]: value === "" ? null : Number(value) }));
   };
   const reset = () => {
+    clearPdPreset();
     setVendorBrand("");
     setModelName("");
     setWeightKey("");
@@ -365,12 +379,24 @@ export default function Home() {
           </div>
         </header>
 
+        <div className="pd-preset-banner">
+          <div><strong>96 GiB × 32 卡 · PD 分离</strong><span>2 台 P ＋ 2 台 D · 每台 8 卡 · Mistral Large 4 FP8</span></div>
+          <button type="button" className="pd-inspect" onClick={applyPdPreset}>{pdEnabled ? "恢复 PD 预设" : "载入 PD 预设 →"}</button>
+        </div>
+        {pdEnabled && <PdPlanner key={pdResetKey} data={modelData} progress={progress} error={error}
+          onRetry={() => setLoadAttempt(current => current + 1)}
+          onInspect={({ tp, dp, tokens, sequences }) => {
+            setInputs({ ...DEFAULTS, tpSize: tp, dpSize: dp, sharedExpertTpSize: tp,
+              kvCacheTokens: tokens, kvCacheSequences: sequences, mtpLayers: 0 });
+            requestAnimationFrame(() => document.getElementById("device-results")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+          }} />}
+
         <section className="workspace">
           <aside className="control-card">
             <div className="section-title">
               <div>
                 <span className="eyebrow">CONFIGURATION</span>
-                <h2>模型与负载</h2>
+                <h2>{pdEnabled ? "单卡明细 · 独立试算" : "模型与负载"}</h2>
               </div>
               <button className="reset" type="button" onClick={reset}>重置</button>
             </div>
@@ -394,7 +420,7 @@ export default function Home() {
                 <SelectField
                   label="权重"
                   value={weightKey}
-                  onChange={(value) => setWeightKey(value)}
+                  onChange={(value) => { if (value !== `mistralai/${PD_MODEL}`) clearPdPreset(); setWeightKey(value); }}
                   options={weightOptions}
                   disabled={!vendor || !modelName}
                 />
@@ -472,7 +498,7 @@ export default function Home() {
             </fieldset>
           </aside>
 
-          <section className="results" aria-live="polite">
+          <section id="device-results" className="results" aria-live="polite">
             <article className="hero-card">
               <div className="hero-copy">
                 <span className="eyebrow">ESTIMATED PER DEVICE</span>

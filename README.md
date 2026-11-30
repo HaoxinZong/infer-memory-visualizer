@@ -10,6 +10,12 @@
 
 所有计算都在浏览器中完成，不需要上传配置或推理数据；模型结构参数与权重张量清单会直接从 ModelScope 实时拉取。
 
+## 32 卡 PD 分离预设
+
+[直接查看 96 GiB × 32 卡、2 台 P ＋ 2 台 D 的并发容量](https://haoxinzong.github.io/infer-memory-visualizer/?preset=pd-96x32)。每台 8 卡，官方 FP8 权重 + FP8 KV，默认各侧 TP=4 / DP=4 / EP=16，关闭 DSpark。页面并排比较 16K+1K、128K+1K，展示剩余缓存显存和 D 端并发上限，支持调节预算、预留及 P/D TP。
+
+默认按 90% 总显存预算、额外预留 2 GiB/卡估算，两个场景分别为 36 路、4 路；这是显存上限估算。详细计算和限制见 [PD 预设说明](./docs/pd-96x32.md)。
+
 ## 使用方法
 
 1. **一级选择厂商**：下拉默认显示 `厂商（owner）`，例如 `DeepSeek（deepseek-ai）`、`Ling（inclusionAI）`、`Ring（inclusionAI）`。

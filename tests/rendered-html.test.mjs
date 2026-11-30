@@ -25,6 +25,8 @@ test("server-renders the inference memory planner shell", async () => {
   assert.match(html, /模型配置/);
   // 一级厂商下拉与「请按菜单栏开始选择」占位（静态 MODEL_INDEX 可服务端渲染）
   assert.match(html, /DeepSeek（deepseek-ai）/);
+  assert.match(html, /载入 PD 预设/);
+  assert.match(html, /96 GiB × 32 卡/);
   assert.match(html, /请按菜单栏开始选择/);
   // 初始不加载权重，SSR 阶段显示空态文案
   assert.match(html, /请先选择厂商与权重/);
